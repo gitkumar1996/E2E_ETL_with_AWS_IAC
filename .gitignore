@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# Terraform
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.backup
+crash.log
+tfplan
+*.tfplan
+
+# Python / build artifacts
+__pycache__/
+*.zip

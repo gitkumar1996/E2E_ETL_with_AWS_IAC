@@ -1,0 +1,285 @@
+{
+  "Comment": "A description of my state machine",
+  "StartAt": "git_data_ingestion",
+  "States": {
+    "git_data_ingestion": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "ingest_default_rules",
+          "States": {
+            "ingest_default_rules": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Output": "{% $states.result.Payload %}",
+              "Arguments": {
+                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST",
+                "Payload": {
+                  "GITHUB_FILE": "default_rules.csv",
+                  "S3_BUCKET": "kumar-project-attendance-bucket",
+                  "S3_KEY": "attendance/raw/sf/"
+                }
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "ingest_employee",
+          "States": {
+            "ingest_employee": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Output": "{% $states.result.Payload %}",
+              "Arguments": {
+                "Payload": {
+                  "GITHUB_FILE": "employee.csv",
+                  "S3_BUCKET": "kumar-project-attendance-bucket",
+                  "S3_KEY": "attendance/raw/sf/"
+                },
+                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "ingest_employee_punch",
+          "States": {
+            "ingest_employee_punch": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Output": "{% $states.result.Payload %}",
+              "Arguments": {
+                "Payload": {
+                  "GITHUB_FILE": "employee_punch.csv",
+                  "S3_BUCKET": "kumar-project-attendance-bucket",
+                  "S3_KEY": "attendance/raw/sf/"
+                },
+                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "ingest_holiday_calendar",
+          "States": {
+            "ingest_holiday_calendar": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Output": "{% $states.result.Payload %}",
+              "Arguments": {
+                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST",
+                "Payload": {
+                  "GITHUB_FILE": "holiday_calendar.csv",
+                  "S3_BUCKET": "kumar-project-attendance-bucket",
+                  "S3_KEY": "attendance/raw/sf/"
+                }
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "ingest_leave",
+          "States": {
+            "ingest_leave": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Output": "{% $states.result.Payload %}",
+              "Arguments": {
+                "Payload": {
+                  "GITHUB_FILE": "leave.csv",
+                  "S3_BUCKET": "kumar-project-attendance-bucket",
+                  "S3_KEY": "attendance/raw/sf/"
+                },
+                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "ingest_organization",
+          "States": {
+            "ingest_organization": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Output": "{% $states.result.Payload %}",
+              "Arguments": {
+                "Payload": {
+                  "GITHUB_FILE": "organization.csv",
+                  "S3_BUCKET": "kumar-project-attendance-bucket",
+                  "S3_KEY": "attendance/raw/sf/"
+                },
+                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "ingest_shift",
+          "States": {
+            "ingest_shift": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Output": "{% $states.result.Payload %}",
+              "Arguments": {
+                "Payload": {
+                  "GITHUB_FILE": "shift.csv",
+                  "S3_BUCKET": "kumar-project-attendance-bucket",
+                  "S3_KEY": "attendance/raw/sf/"
+                },
+                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "ingest_organization_level_settings",
+          "States": {
+            "ingest_organization_level_settings": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Output": "{% $states.result.Payload %}",
+              "Arguments": {
+                "Payload": {
+                  "GITHUB_FILE": "organization_level_settings.csv",
+                  "S3_BUCKET": "kumar-project-attendance-bucket",
+                  "S3_KEY": "attendance/raw/sf/"
+                },
+                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        }
+      ],
+      "Next": "job_attendance"
+    },
+    "job_attendance": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Arguments": {
+        "JobName": "attendance"
+      },
+      "End": true
+    }
+  },
+  "QueryLanguage": "JSONata"
+}
