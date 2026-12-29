@@ -44,3 +44,9 @@ variable "github_actions_role_name" {
   type        = string
   default     = "github-actions-deploy-role"
 }
+
+variable "data_bucket_name" {
+  description = "Workload data bucket (<region>-<env>-<service_name>), created out-of-band and imported into state."
+  type        = string
+  default     = "ap-south-1-dev-attendance-system-001"
+}

@@ -22,3 +22,19 @@ output "oidc_provider_arn" {
   description = "GitHub OIDC identity provider registered in this account."
   value       = module.iam.oidc_provider_arn
 }
+
+output "data_bucket_name" {
+  description = "Workload data bucket name."
+  value       = module.s3.data_bucket_name
+}
+
+output "data_bucket_arn" {
+  description = "Workload data bucket ARN."
+  value       = module.s3.data_bucket_arn
+}
+
+output "glue_artifact_s3_path" {
+  description = "S3 location of the zipped Glue job scripts published by CI."
+  value       = module.s3.glue_artifact_s3_path
+}
+
