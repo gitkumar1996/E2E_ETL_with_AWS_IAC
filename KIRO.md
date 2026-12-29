@@ -1,0 +1,199 @@
+# KIRO.md — Project Context for AI Assistants
+
+Read this before working in this repository. It records intent, conventions,
+decisions, and work done so far, so context survives across machines and sessions.
+
+## 1. What this project is
+
+An end-to-end attendance-status ETL pipeline on AWS, with Infrastructure-as-
+Code and CI/CD built from scratch alongside it.
+
+Functional goal: read employee, punch/swipe, organization, organization-level
+settings, shift, leave, holiday-calendar and default-rule data, then compute a
+per-employee, per-date attendance status (Present / Absent / Half Day /
+Week-Off / Holiday / Leave / Birthday / Anniversary etc.).
+
+Functional specifications live in `Attendance_System.md` (full spec) and
+`System_Entities.md` (entity descriptions). Read those for business rules.
+
+Pipeline components:
+
+1. **Ingestion Lambda** (`src/code/lambda/ingestion/app.py`) — pulls a named
+   CSV from a GitHub raw URL and writes it to
+   `s3://<bucket>/attendance/raw/dt=<YYYY-MM-DD>/<file>`, archiving an
+   existing object first. Bucket/key/filename all arrive via the event
+   payload, so the Lambda itself needs no hard-coded bucket.
+2. **Glue job** (`src/code/glue/scripts/`) — `app.py` entrypoint takes job
+   parameters `JOB_NAME` and `bucket-name`; `transformations/import_files.py`
+   reads the 8 input CSVs; `transformations/calculations.py` holds the staged
+   attendance calculation logic. Output is written back to S3.
+3. **Glue catalog table** exposing the processed output (planned; the current
+   app writes plain files, no catalog integration yet).
+4. **Step Functions** orchestration — JSONata state machine
+   (`src/infra/modules/step-functions/orchestration.json`): 8 parallel Lambda
+   ingestion tasks (one per input CSV) followed by a `.sync` Glue job run.
+5. **EventBridge schedule** triggering the state machine daily (planned).
+
+No VPC/subnet complexity. IAM roles/policies exist in the AWS account from a
+previous manual setup; the user reads them out and we bake them into TF.
+
+## 2. Repository conventions
+
+- Branch model: single long-lived branch `main`. All work happens on feature
+  branches; a PR into main triggers CI. Current working branch:
+  **`feature/setup_iac`** (keep committing there until the user raises the PR).
+- Remote: `https://github.com/gitkumar1996/E2E_ETL_with_AWS_IAC.git` (same
+  string is used as the OIDC trust scope).
+- Layout: application code under `src/code/`, all Terraform under
+  `src/infra/`.
+- Terraform structure: root-level central files (`providers.tf`, `backend.tf`,
+  `variables.tf`, `outputs.tf`) plus `main.tf` that ONLY contains module calls.
+  One module per AWS service under `src/infra/modules/<service>/`, each with
+  exactly three files: `variables.tf`, `main.tf`, `outputs.tf`. Reference
+  implementation pattern the user liked:
+  https://github.com/krohit-bkk/aws-de-tf-git-actions/blob/main/main.tf
+- Resource naming convention: `<region>-<env>-<service_name>`, e.g.
+  `ap-south-1-dev-github-actions-deploy-role`. The user explicitly supplies
+  service names; never invent a name silently. Only agreed deviation: the TF
+  state bucket drops the env segment because environments are separated by
+  state keys instead.
+- Critical variables (`aws_region`, `account_id`, `env`, bucket names) flow
+  from GitHub Actions repository variables/secrets during CI, never from
+  committed values.
+- `.gitignore` excludes `.DS_Store`, `.terraform/`, tfstate files, zips;
+  `.terraform.lock.hcl` IS committed for CI reproducibility.
+
+## 3. AWS landscape (account 766839612515, region ap-south-1)
+
+Buckets that exist and matter:
+
+- `ap-south-1-attendance-system-tf-001` — TF state bucket. Created via CLI.
+  Hardened: full public-access block, versioning on, AES-256 + bucket key,
+  deny-non-TLS bucket policy. Deliberately NOT managed by the main TF state.
+- `ap-south-1-dev-attendance-system-001` — workload data bucket (raw inputs,
+  Glue artifact, processed outputs). Created via CLI, then imported into TF
+  state and now fully managed by `modules/s3`.
+- `kumar-project-attendance-bucket` — old hard-coded bucket from the previous
+  setup. IGNORE; do not touch or reference it.
+- `kumar-attendance-analytics-glue` — old Glue asset bucket. IGNORE; the Glue
+  artifact is rebuilt from source by CI instead (see §5).
+
+State layout: env-scoped keys under
+`s3://ap-south-1-attendance-system-tf-001/infra/terraform/<env>/terraform.tfstate`.
+The backend block in `backend.tf` is intentionally partial; bucket/key/region
+are supplied via `-backend-config` at init (CI passes them from repo
+variables; local one-time applies pass them on the command line).
+
+OIDC bootstrap (Path A chosen: TF-managed, one-time local apply):
+
+- Provider: GitHub Actions OIDC
+  (`arn:aws:iam::766839612515:oidc-provider/token.actions.githubusercontent.com`),
+  audience `sts.amazonaws.com`, placeholder thumbprint (AWS validates the
+  GitHub CA chain itself).
+- Deploy role: `ap-south-1-dev-github-actions-deploy-role`
+  (`arn:aws:iam::766839612515:role/ap-south-1-dev-github-actions-deploy-role`),
+  trust scoped to `repo:gitkumar1996/E2E_ETL_with_AWS_IAC:pull_request` and
+  `ref:refs/heads/main` (branch/env subjects extendable via module variables),
+  `AdministratorAccess` attached for now — tighten once the resource set
+  stabilizes.
+
+IAM roles/policies for services (Lambda execution, Glue service role, Step
+Functions execution) are still pending; the user will dictate their contents
+to be baked into `modules/iam`.
+
+## 4. Terraform state of play
+
+Root files: `providers.tf` (AWS ~> 5.0, lock pinned 5.100.0; default tags
+Project/Environment/ManagedBy/Repository; `local.account_id` prefers the
+pipeline-supplied value, falls back to `data.aws_caller_identity`), `backend.tf`
+(partial S3 backend), `variables.tf` (`aws_region`, `env` validated against
+dev/qa/prod, `account_id`, `project_name` = attendance-system,
+`github_repository`, `github_actions_role_name`,
+`data_bucket_name` = ap-south-1-dev-attendance-system-001), `outputs.tf`
+(account_id, aws_region, deploy-role ARN, OIDC provider ARN, data bucket
+name/ARN, glue artifact path), and `main.tf` wiring `module "iam"` and
+`module "s3"`.
+
+Modules done:
+
+- `modules/iam` — GitHub OIDC provider + CI deploy role (details in §3).
+  Service execution roles will be added here when the user supplies them.
+- `modules/s3` — workload bucket management: ownership controls
+  (BucketOwnerEnforced), versioning (toggle), SSE AES-256 + bucket key,
+  public-access block, deny-non-TLS policy. Outputs include
+  `glue_artifact_s3_path = s3://ap-south-1-dev-attendance-system-001/artifacts/glue/attendance.zip`,
+  `raw_data_prefix = attendance/raw/`, `output_data_prefix = attendance/processed/`.
+
+Modules still to build (agreed order): iam service roles → lambda → glue →
+glue catalog (database + output table) → step-functions → eventbridge →
+GitHub Actions workflows → README.md polish.
+
+Dev state file: `infra/terraform/dev/terraform.tfstate` in the state bucket.
+qa/prod states do not exist yet.
+
+## 5. Known follow-ups / decisions pending
+
+1. **Glue artifact**: CI will zip `src/code/glue/scripts` and upload to
+   `artifacts/glue/attendance.zip` in the workload bucket (versioned by CI
+   run); the Glue job's `script_location` will point there. No dependency on
+   the old zip, which is unavailable anyway.
+2. **Output path alignment**: module declares `attendance/processed/` but
+   the Glue app still writes `attendance/raw/output/`. When building the glue
+   + catalog modules, standardize on `attendance/processed/` in app code and
+   point the catalog table there.
+3. **Input partition alignment**: `import_files.py` hard-codes
+   `dt=2026-11-01` while the Lambda writes `dt=<today UTC>`. Needs a job
+   parameter or dynamic date resolution during the glue step.
+4. **Lambda ingestion source**: app fetches from
+   `raw.githubusercontent.com/krohit-bkk/attendance_system/main/data_generator/output/...`
+   — external repo acting as the sample data source. Leave as-is unless the
+   user says otherwise.
+5. **State machine parameters**: `orchestration.json` hard-codes Lambda ARN,
+   bucket `kumar-project-attendance-bucket`, and Glue job name `attendance`;
+   the step-functions module must inject region/env/account/bucket/job-name
+   via `templatefile()` variables.
+6. **GitHub Actions**: workflows not yet written. Planned shape: PR-triggered
+   fmt/validate/plan; merge-to-main deploy via
+   `aws-actions/configure-aws-credentials@v4` assuming the deploy role above,
+   with bucket/state key/region/env from repository variables. Glue artifact
+   zip-and-upload happens in the same workflow.
+7. **README.md** at repo root is still a placeholder; finalize near the end.
+
+## 6. How to work here (operational notes)
+
+- Always work on `feature/setup_iac`; conventional commits; push after each
+  verified step. Never commit `.DS_Store` or tfstate.
+- Local one-time commands already proven (from repo root):
+  ```
+  terraform -chdir=src/infra init -input=false \
+    -backend-config="bucket=ap-south-1-attendance-system-tf-001" \
+    -backend-config="key=infra/terraform/dev/terraform.tfstate" \
+    -backend-config="region=ap-south-1"
+  terraform -chdir=src/infra fmt -recursive
+  terraform -chdir=src/infra validate
+  terraform -chdir=src/infra plan -input=false -var="env=dev" -var="aws_region=ap-south-1"
+  ```
+- The user's local AWS credentials sometimes go stale; verify with
+  `aws sts get-caller-identity` before anything AWS-touching, and expect
+  account `766839612515` / user `iam_kumar`.
+- After any infra change: fmt → validate → plan (review: expects only the
+  intended resources) → apply → commit → push. Show plan summaries before
+  applying anything with a destroy in it.
+- The user drives pacing: one service/step at a time, explicit confirmation
+  before moving on. Do not batch ahead of their confirmation.
+
+## 7. Work log
+
+- `2f552b5` — branch `feature/setup_iac` created from main; committed specs,
+  `src/code` (lambda + glue), `src/infra` skeleton, `.gitignore`.
+- `bab9642` — TF root config (providers/backend/variables/outputs/main) and
+  `modules/iam` with GitHub OIDC + deploy role; lock file committed.
+- Buckets `ap-south-1-attendance-system-tf-001` (hardened) and
+  `ap-south-1-dev-attendance-system-001` created via CLI.
+- Bootstrap apply: OIDC provider + deploy role created; dev state file first
+  written to the state bucket.
+- `81ea66e` — backend comment updated to the env-agnostic state bucket name.
+- `ec79aab` — `modules/s3` added; workload bucket imported into state and
+  its settings (ownership, versioning, SSE, PAB, TLS-deny policy) applied:
+  5 added, 1 changed, 0 destroyed.
+- This KIRO.md created at the end of the bootstrap + S3 steps.
