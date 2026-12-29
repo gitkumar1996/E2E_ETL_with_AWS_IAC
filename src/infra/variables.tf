@@ -1,0 +1,46 @@
+# ---------------------------------------------------------------------------
+# Root input variables.
+# Values flow in from GitHub Actions (repository variables / workflow inputs)
+# on CI runs, and from defaults or -var overrides on the one-time local applies.
+# ---------------------------------------------------------------------------
+
+variable "aws_region" {
+  description = "AWS region the stack is deployed to (e.g. ap-south-1)."
+  type        = string
+  default     = "ap-south-1"
+}
+
+variable "env" {
+  description = "Deployment environment: dev, qa or prod."
+  type        = string
+  default     = "dev"
+
+  validation {
+    condition     = contains(["dev", "qa", "prod"], var.env)
+    error_message = "env must be one of: dev, qa, prod."
+  }
+}
+
+variable "account_id" {
+  description = "AWS account ID. Falls back to the caller identity when unset."
+  type        = string
+  default     = null
+}
+
+variable "project_name" {
+  description = "Short project identifier used in resource descriptions and tags."
+  type        = string
+  default     = "attendance-system"
+}
+
+variable "github_repository" {
+  description = "GitHub repository (owner/name) trusted for OIDC federation."
+  type        = string
+  default     = "gitkumar1996/E2E_ETL_with_AWS_IAC"
+}
+
+variable "github_actions_role_name" {
+  description = "Service-name part of the CI deploy role (<region>-<env>-<name>)."
+  type        = string
+  default     = "github-actions-deploy-role"
+}

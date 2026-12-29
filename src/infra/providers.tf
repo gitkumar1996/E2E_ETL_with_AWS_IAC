@@ -1,0 +1,31 @@
+terraform {
+  required_version = ">= 1.5.0"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = var.aws_region
+
+  default_tags {
+    tags = {
+      Project     = var.project_name
+      Environment = var.env
+      ManagedBy   = "terraform"
+      Repository  = var.github_repository
+    }
+  }
+}
+
+# Resolved account ID: used when the pipeline does not pass one explicitly,
+# and as the authoritative value for ARNs built inside modules.
+data "aws_caller_identity" "current" {}
+
+locals {
+  account_id = coalesce(var.account_id, data.aws_caller_identity.current.account_id)
+}
