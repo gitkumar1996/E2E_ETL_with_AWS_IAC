@@ -1,0 +1,82 @@
+# -----------------------------------------------------------------------------
+# tf-apply.yml
+#
+# Fires automatically after tf-plan completes successfully on the main branch.
+# Downloads the plan artifact produced by tf-plan and applies it exactly —
+# no re-plan, so what was reviewed is what gets applied.
+#
+# workflow_run only fires when the triggering workflow was on the main branch,
+# so PRs never trigger an apply.
+#
+# Required GitHub repository secrets:
+#   AWS_ROLE_ARN
+#
+# Required GitHub repository variables:
+#   AWS_REGION, ENV, TF_STATE_BUCKET, TF_STATE_KEY, DATA_BUCKET_NAME
+# -----------------------------------------------------------------------------
+
+name: tf-apply
+
+on:
+  workflow_run:
+    workflows:
+      - tf-plan
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform-apply:
+    name: Terraform Apply
+    # Only run when the upstream tf-plan workflow succeeded
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/infra
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.5.0"
+
+      - name: Terraform Init
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=${{ vars.TF_STATE_KEY }}" \
+            -backend-config="region=${{ vars.AWS_REGION }}"
+
+      - name: Download plan artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+          path: src/infra
+
+      - name: Terraform Apply
+        run: terraform apply -input=false -auto-approve tfplan.binary
+
+      - name: Post apply result to job summary
+        if: always()
+        run: |
+          echo "## Terraform Apply" >> $GITHUB_STEP_SUMMARY
+          echo "Apply triggered by plan run: ${{ github.event.workflow_run.id }}" >> $GITHUB_STEP_SUMMARY
+          echo "Branch: ${{ github.event.workflow_run.head_branch }}" >> $GITHUB_STEP_SUMMARY
+          echo "Commit: ${{ github.event.workflow_run.head_sha }}" >> $GITHUB_STEP_SUMMARY
