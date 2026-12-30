@@ -76,3 +76,23 @@ variable "data_bucket_arn" {
   description = "Workload data bucket ARN used in the Lambda S3 policy resources."
   type        = string
 }
+
+# --- Glue ETL service role --------------------------------------------------
+
+variable "glue_etl_service_name" {
+  description = "Service-name part of the attendance Glue job (<region>-<env>-<name>)."
+  type        = string
+  default     = "attendance-calculation-glue-etl-001"
+}
+
+variable "glue_etl_role_name" {
+  description = "Service-name part of the Glue execution role."
+  type        = string
+  default     = "attendance-calculation-glue-etl-001-role-01"
+}
+
+variable "glue_etl_s3_policy_name" {
+  description = "Service-name part of the Glue S3 access policy."
+  type        = string
+  default     = "attendance-calculation-glue-etl-001-s3-policy"
+}

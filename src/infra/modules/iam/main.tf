@@ -171,3 +171,74 @@ resource "aws_iam_role_policy_attachment" "ingestion_lambda_s3" {
   role       = aws_iam_role.ingestion_lambda_execution.name
   policy_arn = aws_iam_policy.ingestion_lambda_s3.arn
 }
+
+locals {
+  glue_etl_role_full_name = "${var.aws_region}-${var.env}-${var.glue_etl_role_name}"
+  glue_etl_s3_policy_name = "${var.aws_region}-${var.env}-${var.glue_etl_s3_policy_name}"
+}
+
+# ---------------------------------------------------------------------------
+# Glue ETL service role and policies.
+# Trust is glue.amazonaws.com; permissions come from the user-supplied S3
+# managed policy plus the AWS-managed AWSGlueServiceRole and
+# AWSGlueConsoleFullAccess policies.
+# ---------------------------------------------------------------------------
+
+data "aws_iam_policy_document" "glue_assume" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["glue.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "glue_etl_execution" {
+  name                 = local.glue_etl_role_full_name
+  description          = "Execution role for the attendance calculation Glue ETL job (${var.env})."
+  assume_role_policy   = data.aws_iam_policy_document.glue_assume.json
+  max_session_duration = 3600
+}
+
+data "aws_iam_policy_document" "glue_etl_s3" {
+  statement {
+    sid    = "AllowGlueToReadWriteS3Objects"
+    effect = "Allow"
+
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject",
+      "s3:ListBucket",
+    ]
+
+    resources = [
+      "${var.data_bucket_arn}/*",
+      var.data_bucket_arn,
+    ]
+  }
+}
+
+resource "aws_iam_policy" "glue_etl_s3" {
+  name        = local.glue_etl_s3_policy_name
+  description = "S3 access for the attendance calculation Glue ETL job (${var.env})."
+  policy      = data.aws_iam_policy_document.glue_etl_s3.json
+}
+
+resource "aws_iam_role_policy_attachment" "glue_etl_s3" {
+  role       = aws_iam_role.glue_etl_execution.name
+  policy_arn = aws_iam_policy.glue_etl_s3.arn
+}
+
+resource "aws_iam_role_policy_attachment" "glue_etl_service" {
+  role       = aws_iam_role.glue_etl_execution.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSGlueServiceRole"
+}
+
+resource "aws_iam_role_policy_attachment" "glue_etl_console" {
+  role       = aws_iam_role.glue_etl_execution.name
+  policy_arn = "arn:aws:iam::aws:policy/AWSGlueConsoleFullAccess"
+}

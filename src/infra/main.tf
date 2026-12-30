@@ -20,6 +20,10 @@ module "iam" {
   ingestion_lambda_s3_policy_name         = "data-ingestion-lambda-001-s3-policy"
   data_bucket_name                        = module.s3.data_bucket_name
   data_bucket_arn                         = module.s3.data_bucket_arn
+
+  glue_etl_service_name   = var.glue_etl_service_name
+  glue_etl_role_name      = "attendance-calculation-glue-etl-001-role-01"
+  glue_etl_s3_policy_name = "attendance-calculation-glue-etl-001-s3-policy"
 }
 
 module "s3" {
@@ -41,4 +45,17 @@ module "lambda" {
   ingestion_lambda_role_arn     = module.iam.ingestion_lambda_execution_role_arn
   source_dir                    = "${path.module}/../code/lambda/ingestion"
   timeout                       = 120
+}
+
+module "glue" {
+  source = "./modules/glue"
+
+  aws_region            = var.aws_region
+  env                   = var.env
+  project_name          = var.project_name
+  glue_etl_service_name = var.glue_etl_service_name
+  glue_etl_role_arn     = module.iam.glue_etl_execution_role_arn
+  data_bucket_name      = module.s3.data_bucket_name
+  glue_artifact_key     = var.glue_artifact_key
+  source_dir            = "${path.module}/../code/glue/scripts"
 }

@@ -35,7 +35,22 @@ output "data_bucket_arn" {
 
 output "glue_artifact_s3_path" {
   description = "S3 location of the zipped Glue job scripts published by CI."
-  value       = module.s3.glue_artifact_s3_path
+  value       = module.glue.glue_artifact_zip_s3_uri
+}
+
+output "glue_entry_script_s3_path" {
+  description = "S3 location of the Glue job entrypoint script."
+  value       = module.glue.glue_entry_script_s3_uri
+}
+
+output "glue_job_name" {
+  description = "Name of the attendance calculation Glue job."
+  value       = module.glue.glue_job_name
+}
+
+output "glue_job_arn" {
+  description = "ARN of the attendance calculation Glue job."
+  value       = module.glue.glue_job_arn
 }
 
 output "ingestion_lambda_function_name" {

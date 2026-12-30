@@ -21,7 +21,7 @@ variable "data_bucket_name" {
 variable "glue_artifact_key" {
   description = "S3 key under which CI publishes the zipped Glue job scripts."
   type        = string
-  default     = "artifacts/glue/attendance.zip"
+  default     = "artefacts/glue/attendance-calculation-glue-etl-001.zip"
 }
 
 variable "raw_data_prefix" {

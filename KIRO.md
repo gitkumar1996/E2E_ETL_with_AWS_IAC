@@ -144,10 +144,29 @@ Modules done:
   the user's input listed bare service names — user was told and did not
   object; the log-group ARN in their own policy assumes the prefixed function
   name.
+- `modules/glue` — attendance Glue job
+  `ap-south-1-dev-attendance-calculation-glue-etl-001` (Glue 4.0, glueetl
+  command, python 3, 2x G.1X autoscaling workers, timeout 60 min, 1 retry).
+  Packaging mirrors the Lambda pattern plus the Glue constraint that
+  ScriptLocation must be a .py file: `archive_file` zips
+  `src/code/glue/scripts` into `src/infra/build/<job>.zip` and TF uploads it
+  to `artefacts/glue/attendance-calculation-glue-etl-001.zip` in the workload
+  bucket (note British "artefacts" per user's spec) as `--extra-py-files`
+  (zipimport serves `transformations/` and `utils/`), while `app.py` is
+  uploaded separately to
+  `artefacts/glue/attendance-calculation-glue-etl-001/app.py` and referenced
+  by ScriptLocation. Job argument `--bucket-name` carries the workload bucket
+  to `getResolvedOptions` in app.py. Glue role
+  `ap-south-1-dev-attendance-calculation-glue-etl-001-role-01`
+  (glue.amazonaws.com trust) carries managed policy
+  `...-001-s3-policy` (user-supplied doc; bucket ARN added alongside `/*` so
+  ListBucket is effective) plus AWS-managed `AWSGlueServiceRole` and
+  `AWSGlueConsoleFullAccess`.
 
-Modules still to build (agreed order): iam service roles for glue/states →
-glue → glue catalog (database + output table) → step-functions → eventbridge →
-GitHub Actions workflows → README.md polish.
+Modules still to build (agreed order): glue catalog (database + output
+table) → step-functions → eventbridge → GitHub Actions workflows → README.md
+polish. Step Functions state-machine role/policy also still needed in
+`modules/iam` (user to dictate).
 
 Dev state file: `infra/terraform/dev/terraform.tfstate` in the state bucket.
 qa/prod states do not exist yet.
@@ -229,3 +248,12 @@ qa/prod states do not exist yet.
   `aws_iam_role_policy` to managed `aws_iam_policy` + attachment (4 added,
   2 destroyed); verified via `list-attached-role-policies` (both managed
   policies attached) and `list-role-policies` (empty).
+- Glue step: added `modules/glue` plus Glue role/policies in `modules/iam`;
+  applied cleanly (8 added, 0 destroyed). Verified on AWS: job config
+  (role attached, ScriptLocation points at the uploaded app.py,
+  `--extra-py-files` at the artefacts zip, `--bucket-name` set, 2x G.1X,
+  Glue 4.0) and role carries exactly the three managed policies (own S3,
+  AWSGlueServiceRole, AWSGlueConsoleFullAccess) with no inline policies.
+  Two build-time catches worth remembering: valid worker_type values are
+  e.g. G.1X (not G.1), and Terraform `replace()` is plain-string matching,
+  so suffix tricks need `trimsuffix()`.

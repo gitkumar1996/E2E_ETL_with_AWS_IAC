@@ -56,3 +56,15 @@ variable "ingestion_lambda_service_name" {
   type        = string
   default     = "data-ingestion-lambda-001"
 }
+
+variable "glue_etl_service_name" {
+  description = "Service-name part of the attendance Glue job and its IAM objects."
+  type        = string
+  default     = "attendance-calculation-glue-etl-001"
+}
+
+variable "glue_artifact_key" {
+  description = "S3 key of the zipped Glue job scripts inside the workload bucket."
+  type        = string
+  default     = "artefacts/glue/attendance-calculation-glue-etl-001.zip"
+}
