@@ -24,6 +24,10 @@ module "iam" {
   glue_etl_service_name   = var.glue_etl_service_name
   glue_etl_role_name      = "attendance-calculation-glue-etl-001-role-01"
   glue_etl_s3_policy_name = "attendance-calculation-glue-etl-001-s3-policy"
+
+  orchestration_service_name     = var.orchestration_service_name
+  orchestration_role_name        = "etl-orchestration-001-role"
+  orchestration_glue_policy_name = "etl-orchestration-001-glue-policy"
 }
 
 module "s3" {
@@ -71,4 +75,18 @@ module "glue_catalog" {
   table_service_name    = var.glue_catalog_table_name
   data_bucket_name      = module.s3.data_bucket_name
   output_data_prefix    = module.s3.output_data_prefix
+}
+
+module "step_functions" {
+  source = "./modules/step-functions"
+
+  aws_region                    = var.aws_region
+  env                           = var.env
+  project_name                  = var.project_name
+  orchestration_service_name    = var.orchestration_service_name
+  orchestration_role_arn        = module.iam.orchestration_execution_role_arn
+  ingestion_lambda_function_arn = module.lambda.ingestion_lambda_function_arn
+  glue_job_name                 = module.glue.glue_job_name
+  data_bucket_name              = module.s3.data_bucket_name
+  raw_data_prefix               = module.s3.raw_data_prefix
 }

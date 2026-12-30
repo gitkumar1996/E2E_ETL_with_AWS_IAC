@@ -86,3 +86,9 @@ variable "glue_catalog_table_name" {
   type        = string
   default     = "attendance-status"
 }
+
+variable "orchestration_service_name" {
+  description = "Service-name part of the orchestration state machine and its IAM objects."
+  type        = string
+  default     = "etl-orchestration-001"
+}

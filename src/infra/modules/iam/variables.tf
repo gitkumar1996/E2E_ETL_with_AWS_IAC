@@ -91,6 +91,26 @@ variable "glue_etl_role_name" {
   default     = "attendance-calculation-glue-etl-001-role-01"
 }
 
+# --- Step Functions orchestration role ---------------------------------------
+
+variable "orchestration_service_name" {
+  description = "Service-name part of the Step Functions orchestration state machine (<region>-<env>-<name>)."
+  type        = string
+  default     = "etl-orchestration-001"
+}
+
+variable "orchestration_role_name" {
+  description = "Service-name part of the Step Functions execution role."
+  type        = string
+  default     = "etl-orchestration-001-role"
+}
+
+variable "orchestration_glue_policy_name" {
+  description = "Service-name part of the Step Functions Glue integration policy."
+  type        = string
+  default     = "etl-orchestration-001-glue-policy"
+}
+
 variable "glue_etl_s3_policy_name" {
   description = "Service-name part of the Glue S3 access policy."
   type        = string

@@ -78,6 +78,16 @@ output "glue_table_location" {
   value       = module.glue_catalog.table_location
 }
 
+output "orchestration_state_machine_name" {
+  description = "Name of the attendance ETL orchestration state machine."
+  value       = module.step_functions.state_machine_name
+}
+
+output "orchestration_state_machine_arn" {
+  description = "ARN of the orchestration state machine; the EventBridge schedule targets this."
+  value       = module.step_functions.state_machine_arn
+}
+
 
 output "ingestion_lambda_function_name" {
   description = "Name of the ingestion Lambda function."

@@ -179,9 +179,26 @@ Modules done:
   convention). CAVEAT resolved by the -<env> suffix: qa/prod databases no
   longer collide.
 
-Modules still to build (agreed order): step-functions → eventbridge →
-GitHub Actions workflows → README.md polish. Step Functions state-machine
-role/policy also still needed in `modules/iam` (user to dictate).
+- `modules/step-functions` — orchestration state machine
+  `ap-south-1-dev-etl-orchestration-001` (STANDARD type so executions have
+  full history; EventBridge schedules target it next). The module templates
+  `orchestration.json` (which lives inside the module dir) via `templatefile`
+  injecting ingestion Lambda ARN, Glue job name, workload bucket, and the
+  bare raw prefix `attendance/raw/` — the ingestion Lambda appends
+  `dt=<today UTC>/` itself, producing attendance/raw/dt=YYYY-MM-DD/<file>
+  keys (user-confirmed input convention). Eight parallel ingestion branches
+  then one Glue step using the `.sync` integration, so the state machine
+  goes green only after the Glue run succeeds and red if it fails — never on
+  mere invocation. Execution role
+  `ap-south-1-dev-etl-orchestration-001-role` (states.amazonaws.com trust)
+  carries AWS-managed `AWSLambdaRole` (lambda:InvokeFunction) and managed
+  policy `ap-south-1-dev-etl-orchestration-001-glue-policy`: user's
+  StartJobRun-on-* statement verbatim plus a second statement granting
+  glue:GetJobRun/GetJobRuns/BatchStopJobRun scoped to the Glue job ARN,
+  which the .sync pattern requires for polling and cancellation.
+
+Modules still to build (agreed order): eventbridge (schedule targeting the
+state machine) → GitHub Actions workflows → README.md polish.
 
 Dev state file: `infra/terraform/dev/terraform.tfstate` in the state bucket.
 qa/prod states do not exist yet.
@@ -300,3 +317,12 @@ qa/prod states do not exist yet.
   list attribute, not exclude blocks — verified the zip now contains only
   app.py, transformations/, utils/). Apply the same etag-binding pattern to
   any future uploaded artefacts.
+- Step Functions step: added `modules/step-functions` plus orchestration
+  role/policies in `modules/iam`; applied cleanly (5 added, 0 destroyed).
+  Verified on AWS: state machine name/type/role, definition JSON confirms
+  the `.sync` glue resource with the prefixed job name, all 8 branches invoke
+  the prefixed Lambda with the workload bucket and attendance/raw/ prefix,
+  and the role carries exactly AWSLambdaRole plus the env-prefixed glue
+  policy. Remaining app-code gap: import_files.py still hard-codes
+  dt=2026-11-01 instead of reading the latest attendance/raw/dt=<date>/
+  partition (or accepting a --input-date job argument).

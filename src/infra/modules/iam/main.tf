@@ -175,6 +175,10 @@ resource "aws_iam_role_policy_attachment" "ingestion_lambda_s3" {
 locals {
   glue_etl_role_full_name = "${var.aws_region}-${var.env}-${var.glue_etl_role_name}"
   glue_etl_s3_policy_name = "${var.aws_region}-${var.env}-${var.glue_etl_s3_policy_name}"
+
+  glue_etl_job_arn          = "arn:aws:glue:${var.aws_region}:${var.account_id}:job/${var.aws_region}-${var.env}-${var.glue_etl_service_name}"
+  orchestration_role_name   = "${var.aws_region}-${var.env}-${var.orchestration_role_name}"
+  orchestration_glue_policy = "${var.aws_region}-${var.env}-${var.orchestration_glue_policy_name}"
 }
 
 # ---------------------------------------------------------------------------
@@ -241,4 +245,72 @@ resource "aws_iam_role_policy_attachment" "glue_etl_service" {
 resource "aws_iam_role_policy_attachment" "glue_etl_console" {
   role       = aws_iam_role.glue_etl_execution.name
   policy_arn = "arn:aws:iam::aws:policy/AWSGlueConsoleFullAccess"
+}
+
+# ---------------------------------------------------------------------------
+# Step Functions orchestration execution role and policies.
+# Trust states.amazonaws.com. Lambda invocation comes from the AWS-managed
+# AWSLambdaRole policy (lambda:InvokeFunction). Glue integration comes from a
+# managed policy holding the user-supplied StartJobRun statement verbatim
+# plus the polling actions the .sync integration pattern requires
+# (GetJobRun/GetJobRuns/BatchStopJobRun), so the state machine waits for the
+# ETL outcome instead of going green on invocation alone.
+# ---------------------------------------------------------------------------
+
+data "aws_iam_policy_document" "orchestration_assume" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["states.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "orchestration_execution" {
+  name                 = local.orchestration_role_name
+  description          = "Execution role for the attendance ETL orchestration state machine (${var.env})."
+  assume_role_policy   = data.aws_iam_policy_document.orchestration_assume.json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy_attachment" "orchestration_lambda" {
+  role       = aws_iam_role.orchestration_execution.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaRole"
+}
+
+data "aws_iam_policy_document" "orchestration_glue" {
+  statement {
+    sid    = "Statement1"
+    effect = "Allow"
+
+    actions   = ["glue:StartJobRun"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "AllowSyncIntegrationPolling"
+    effect = "Allow"
+
+    actions = [
+      "glue:GetJobRun",
+      "glue:GetJobRuns",
+      "glue:BatchStopJobRun",
+    ]
+
+    resources = [local.glue_etl_job_arn]
+  }
+}
+
+resource "aws_iam_policy" "orchestration_glue" {
+  name        = local.orchestration_glue_policy
+  description = "Glue integration permissions for the attendance ETL orchestration state machine (${var.env})."
+  policy      = data.aws_iam_policy_document.orchestration_glue.json
+}
+
+resource "aws_iam_role_policy_attachment" "orchestration_glue" {
+  role       = aws_iam_role.orchestration_execution.name
+  policy_arn = aws_iam_policy.orchestration_glue.arn
 }

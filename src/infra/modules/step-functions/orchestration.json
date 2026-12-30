@@ -1,5 +1,5 @@
 {
-  "Comment": "A description of my state machine",
+  "Comment": "Attendance ETL orchestration: parallel CSV ingestion, then a synchronous Glue ETL run.",
   "StartAt": "git_data_ingestion",
   "States": {
     "git_data_ingestion": {
@@ -13,11 +13,11 @@
               "Resource": "arn:aws:states:::lambda:invoke",
               "Output": "{% $states.result.Payload %}",
               "Arguments": {
-                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST",
+                "FunctionName": "${ingestion_lambda_function_arn}",
                 "Payload": {
                   "GITHUB_FILE": "default_rules.csv",
-                  "S3_BUCKET": "kumar-project-attendance-bucket",
-                  "S3_KEY": "attendance/raw/sf/"
+                  "S3_BUCKET": "${data_bucket_name}",
+                  "S3_KEY": "${raw_data_prefix}"
                 }
               },
               "Retry": [
@@ -46,12 +46,12 @@
               "Resource": "arn:aws:states:::lambda:invoke",
               "Output": "{% $states.result.Payload %}",
               "Arguments": {
+                "FunctionName": "${ingestion_lambda_function_arn}",
                 "Payload": {
                   "GITHUB_FILE": "employee.csv",
-                  "S3_BUCKET": "kumar-project-attendance-bucket",
-                  "S3_KEY": "attendance/raw/sf/"
-                },
-                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+                  "S3_BUCKET": "${data_bucket_name}",
+                  "S3_KEY": "${raw_data_prefix}"
+                }
               },
               "Retry": [
                 {
@@ -79,12 +79,12 @@
               "Resource": "arn:aws:states:::lambda:invoke",
               "Output": "{% $states.result.Payload %}",
               "Arguments": {
+                "FunctionName": "${ingestion_lambda_function_arn}",
                 "Payload": {
                   "GITHUB_FILE": "employee_punch.csv",
-                  "S3_BUCKET": "kumar-project-attendance-bucket",
-                  "S3_KEY": "attendance/raw/sf/"
-                },
-                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+                  "S3_BUCKET": "${data_bucket_name}",
+                  "S3_KEY": "${raw_data_prefix}"
+                }
               },
               "Retry": [
                 {
@@ -112,11 +112,11 @@
               "Resource": "arn:aws:states:::lambda:invoke",
               "Output": "{% $states.result.Payload %}",
               "Arguments": {
-                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST",
+                "FunctionName": "${ingestion_lambda_function_arn}",
                 "Payload": {
                   "GITHUB_FILE": "holiday_calendar.csv",
-                  "S3_BUCKET": "kumar-project-attendance-bucket",
-                  "S3_KEY": "attendance/raw/sf/"
+                  "S3_BUCKET": "${data_bucket_name}",
+                  "S3_KEY": "${raw_data_prefix}"
                 }
               },
               "Retry": [
@@ -145,12 +145,12 @@
               "Resource": "arn:aws:states:::lambda:invoke",
               "Output": "{% $states.result.Payload %}",
               "Arguments": {
+                "FunctionName": "${ingestion_lambda_function_arn}",
                 "Payload": {
                   "GITHUB_FILE": "leave.csv",
-                  "S3_BUCKET": "kumar-project-attendance-bucket",
-                  "S3_KEY": "attendance/raw/sf/"
-                },
-                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+                  "S3_BUCKET": "${data_bucket_name}",
+                  "S3_KEY": "${raw_data_prefix}"
+                }
               },
               "Retry": [
                 {
@@ -178,12 +178,12 @@
               "Resource": "arn:aws:states:::lambda:invoke",
               "Output": "{% $states.result.Payload %}",
               "Arguments": {
+                "FunctionName": "${ingestion_lambda_function_arn}",
                 "Payload": {
                   "GITHUB_FILE": "organization.csv",
-                  "S3_BUCKET": "kumar-project-attendance-bucket",
-                  "S3_KEY": "attendance/raw/sf/"
-                },
-                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+                  "S3_BUCKET": "${data_bucket_name}",
+                  "S3_KEY": "${raw_data_prefix}"
+                }
               },
               "Retry": [
                 {
@@ -211,12 +211,12 @@
               "Resource": "arn:aws:states:::lambda:invoke",
               "Output": "{% $states.result.Payload %}",
               "Arguments": {
+                "FunctionName": "${ingestion_lambda_function_arn}",
                 "Payload": {
                   "GITHUB_FILE": "shift.csv",
-                  "S3_BUCKET": "kumar-project-attendance-bucket",
-                  "S3_KEY": "attendance/raw/sf/"
-                },
-                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+                  "S3_BUCKET": "${data_bucket_name}",
+                  "S3_KEY": "${raw_data_prefix}"
+                }
               },
               "Retry": [
                 {
@@ -244,12 +244,12 @@
               "Resource": "arn:aws:states:::lambda:invoke",
               "Output": "{% $states.result.Payload %}",
               "Arguments": {
+                "FunctionName": "${ingestion_lambda_function_arn}",
                 "Payload": {
                   "GITHUB_FILE": "organization_level_settings.csv",
-                  "S3_BUCKET": "kumar-project-attendance-bucket",
-                  "S3_KEY": "attendance/raw/sf/"
-                },
-                "FunctionName": "arn:aws:lambda:ap-south-1:766839612515:function:kumar-attendance-project-dataingestion-lambda-01:$LATEST"
+                  "S3_BUCKET": "${data_bucket_name}",
+                  "S3_KEY": "${raw_data_prefix}"
+                }
               },
               "Retry": [
                 {
@@ -276,7 +276,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::glue:startJobRun.sync",
       "Arguments": {
-        "JobName": "attendance"
+        "JobName": "${glue_job_name}"
       },
       "End": true
     }

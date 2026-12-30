@@ -52,3 +52,13 @@ output "glue_etl_s3_policy_arn" {
   description = "ARN of the Glue ETL S3 managed policy."
   value       = aws_iam_policy.glue_etl_s3.arn
 }
+
+output "orchestration_execution_role_arn" {
+  description = "ARN of the Step Functions orchestration execution role."
+  value       = aws_iam_role.orchestration_execution.arn
+}
+
+output "orchestration_execution_role_name" {
+  description = "Name of the Step Functions orchestration execution role."
+  value       = aws_iam_role.orchestration_execution.name
+}
