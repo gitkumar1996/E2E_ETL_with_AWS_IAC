@@ -33,7 +33,7 @@ variable "raw_data_prefix" {
 variable "output_data_prefix" {
   description = "Prefix under which the Glue job writes processed attendance output."
   type        = string
-  default     = "attendance/processed/"
+  default     = "attendance/output/"
 }
 
 variable "versioning_enabled" {

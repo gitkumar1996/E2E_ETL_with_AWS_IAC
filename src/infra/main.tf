@@ -59,3 +59,16 @@ module "glue" {
   glue_artifact_key     = var.glue_artifact_key
   source_dir            = "${path.module}/../code/glue/scripts"
 }
+
+module "glue_catalog" {
+  source = "./modules/glue-catalog"
+
+  aws_region            = var.aws_region
+  env                   = var.env
+  project_name          = var.project_name
+  catalog_service_name  = var.glue_catalog_service_name
+  database_service_name = var.glue_catalog_database_name
+  table_service_name    = var.glue_catalog_table_name
+  data_bucket_name      = module.s3.data_bucket_name
+  output_data_prefix    = module.s3.output_data_prefix
+}

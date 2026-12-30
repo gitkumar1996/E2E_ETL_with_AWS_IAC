@@ -163,10 +163,23 @@ Modules done:
   ListBucket is effective) plus AWS-managed `AWSGlueServiceRole` and
   `AWSGlueConsoleFullAccess`.
 
-Modules still to build (agreed order): glue catalog (database + output
-table) → step-functions → eventbridge → GitHub Actions workflows → README.md
-polish. Step Functions state-machine role/policy also still needed in
-`modules/iam` (user to dictate).
+- `modules/glue-catalog` — Glue catalog exposure of the processed output.
+  Catalog identity `ap-south-1-dev-attendance` (user's "attedance" confirmed
+  as typo) is carried as description/tag on the database and table, since AWS
+  Glue has one implicit catalog per account-region with no nameable catalog
+  resource. Database `attendance-system` and table `attendance-status` are
+  deliberately NOT env-prefixed (user's explicit call: env scope lives on the
+  catalog so downstream apps switch catalogs with stable names). Table is
+  EXTERNAL_TABLE over Parquet at
+  `s3://ap-south-1-dev-attendance-system-001/attendance/output/` with a
+  17-column schema mirroring the job's final dataframe (temporal types for
+  timestamps/shift_date; HH:MM strings for duration columns). CAVEAT logged
+  for qa/prod: same account-region states would collide on these unprefixed
+  names; they need their own account/region or a catalog-layer revisit.
+
+Modules still to build (agreed order): step-functions → eventbridge →
+GitHub Actions workflows → README.md polish. Step Functions state-machine
+role/policy also still needed in `modules/iam` (user to dictate).
 
 Dev state file: `infra/terraform/dev/terraform.tfstate` in the state bucket.
 qa/prod states do not exist yet.
@@ -257,3 +270,12 @@ qa/prod states do not exist yet.
   Two build-time catches worth remembering: valid worker_type values are
   e.g. G.1X (not G.1), and Terraform `replace()` is plain-string matching,
   so suffix tricks need `trimsuffix()`.
+- Catalog step: added `modules/glue-catalog`; applied cleanly (2 added:
+  database attendance-system, table attendance-status). Verified on AWS:
+  database description carries catalog identity ap-south-1-dev-attendance;
+  table location s3://ap-south-1-dev-attendance-system-001/attendance/output/
+  with the 17-column schema and Parquet input format. s3 module's
+  output_data_prefix updated from attendance/processed/ to attendance/output/
+  to match the user's app.py line-43 edit (also committed). Provider syntax
+  catches: block is `ser_de_info` (not serde_info) and aws_glue_catalog_table
+  takes no tags argument.

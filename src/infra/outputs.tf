@@ -53,6 +53,32 @@ output "glue_job_arn" {
   value       = module.glue.glue_job_arn
 }
 
+output "glue_catalog_name" {
+  description = "Catalog identity carrying the environment scope."
+  value       = module.glue_catalog.catalog_name
+}
+
+output "glue_database_name" {
+  description = "Glue database holding the attendance output table."
+  value       = module.glue_catalog.database_name
+}
+
+output "glue_table_name" {
+  description = "Glue table exposing the processed attendance output."
+  value       = module.glue_catalog.table_name
+}
+
+output "glue_table_arn" {
+  description = "ARN of the attendance status Glue table."
+  value       = module.glue_catalog.table_arn
+}
+
+output "glue_table_location" {
+  description = "S3 location the Glue table reads from."
+  value       = module.glue_catalog.table_location
+}
+
+
 output "ingestion_lambda_function_name" {
   description = "Name of the ingestion Lambda function."
   value       = module.lambda.ingestion_lambda_function_name

@@ -68,3 +68,21 @@ variable "glue_artifact_key" {
   type        = string
   default     = "artefacts/glue/attendance-calculation-glue-etl-001.zip"
 }
+
+variable "glue_catalog_service_name" {
+  description = "Service-name part identifying the Glue catalog (<region>-<env>-<name>)."
+  type        = string
+  default     = "attendance"
+}
+
+variable "glue_catalog_database_name" {
+  description = "Glue database name (not env-prefixed; catalog carries the env scope)."
+  type        = string
+  default     = "attendance-system"
+}
+
+variable "glue_catalog_table_name" {
+  description = "Glue table name (not env-prefixed; catalog carries the env scope)."
+  type        = string
+  default     = "attendance-status"
+}
