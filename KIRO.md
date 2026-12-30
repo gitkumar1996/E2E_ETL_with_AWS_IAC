@@ -326,3 +326,12 @@ qa/prod states do not exist yet.
   policy. Remaining app-code gap: import_files.py still hard-codes
   dt=2026-11-01 instead of reading the latest attendance/raw/dt=<date>/
   partition (or accepting a --input-date job argument).
+- Glue runtime fix: first end-to-end state machine run had all 8 ingestion
+  Lambdas succeed but the Glue job fail with `ModuleNotFoundError: No module
+  named 'utils'`. Cause: utils/ and transformations/ lacked __init__.py, so
+  they were namespace packages — fine on a filesystem import, but zipimport
+  (how Glue serves --extra-py-files zips) does not support namespace
+  packages. Fix: added empty __init__.py to both packages; the etag-bound zip
+  object republished automatically (one etag change) and the zip now lists
+  the markers. Rule for future artefact zips: every importable package needs
+  __init__.py.
