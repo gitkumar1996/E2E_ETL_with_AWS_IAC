@@ -19,6 +19,7 @@ locals {
   definition = templatefile("${path.module}/orchestration.json", {
     ingestion_lambda_function_arn = var.ingestion_lambda_function_arn
     glue_job_name                 = var.glue_job_name
+    glue_artifact_zip_s3_uri      = var.glue_artifact_zip_s3_uri
     data_bucket_name              = var.data_bucket_name
     raw_data_prefix               = var.raw_data_prefix
   })

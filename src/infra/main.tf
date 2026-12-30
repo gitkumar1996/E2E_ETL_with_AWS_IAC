@@ -87,6 +87,7 @@ module "step_functions" {
   orchestration_role_arn        = module.iam.orchestration_execution_role_arn
   ingestion_lambda_function_arn = module.lambda.ingestion_lambda_function_arn
   glue_job_name                 = module.glue.glue_job_name
+  glue_artifact_zip_s3_uri      = module.glue.glue_artifact_zip_s3_uri
   data_bucket_name              = module.s3.data_bucket_name
   raw_data_prefix               = module.s3.raw_data_prefix
 }

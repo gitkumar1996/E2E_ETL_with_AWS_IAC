@@ -34,6 +34,11 @@ variable "glue_job_name" {
   type        = string
 }
 
+variable "glue_artifact_zip_s3_uri" {
+  description = "S3 URI of the Glue scripts zip, passed as --extra-py-files per run."
+  type        = string
+}
+
 variable "data_bucket_name" {
   description = "Workload bucket receiving the ingested CSVs."
   type        = string

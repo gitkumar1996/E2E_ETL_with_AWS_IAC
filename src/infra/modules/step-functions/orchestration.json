@@ -276,7 +276,11 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::glue:startJobRun.sync",
       "Arguments": {
-        "JobName": "${glue_job_name}"
+        "JobName": "${glue_job_name}",
+        "Arguments": {
+          "--bucket-name": "${data_bucket_name}",
+          "--extra-py-files": "${glue_artifact_zip_s3_uri}"
+        }
       },
       "End": true
     }

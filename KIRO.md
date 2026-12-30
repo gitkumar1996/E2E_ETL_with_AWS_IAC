@@ -335,3 +335,14 @@ qa/prod states do not exist yet.
   object republished automatically (one etag change) and the zip now lists
   the markers. Rule for future artefact zips: every importable package needs
   __init__.py.
+- Glue run-args gotcha: even though the Glue job's DefaultArguments carry
+  --bucket-name, a run started by the Step Functions glue:startJobRun
+  integration shows JobRun.Arguments with only integration-supplied entries
+  (observed: --enable-auto-scaling alone), and the script's argv missed
+  --bucket-name, producing KeyError: 'bucket-name' in app.py. Fix: the
+  state machine's job_attendance step now passes an explicit run Arguments
+  map — {"--bucket-name": bucket, "--extra-py-files": artefact zip s3 uri}
+  — injected through templatefile from the s3/glue module outputs. Job
+  defaults remain as documentation but are not relied on for script-facing
+  args. Rule: anything getResolvedOptions parses must be supplied per run by
+  the orchestrator.
