@@ -1,14 +1,15 @@
 # Business logic layer
+from datetime import datetime, timezone
 from pathlib import Path
 from utils.logger import Logger
 from utils.spark_utils import read_csv
 from pyspark.sql.functions import *
 
 def read_all_input_csvs(bucket_name: str, logger: Logger) -> None:
-    # current_file = Path(__file__).resolve()
-    # project_root = current_file.parent.parent.parent
-    # data_dir = project_root / "data"
-    data_dir = f"s3://{bucket_name}/attendance/raw/dt=2026-11-01/"
+    # Mirror the ingestion Lambda's key layout: it lands files under
+    # attendance/raw/dt=<today UTC>/. Read the same partition each run.
+    dt = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    data_dir = f"s3://{bucket_name}/attendance/raw/dt={dt}/"
     files = [
         "shift.csv",
         "organization_level_settings.csv",

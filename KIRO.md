@@ -213,9 +213,8 @@ qa/prod states do not exist yet.
    the Glue app still writes `attendance/raw/output/`. When building the glue
    + catalog modules, standardize on `attendance/processed/` in app code and
    point the catalog table there.
-3. **Input partition alignment**: `import_files.py` hard-codes
-   `dt=2026-11-01` while the Lambda writes `dt=<today UTC>`. Needs a job
-   parameter or dynamic date resolution during the glue step.
+3. **Input partition alignment**: RESOLVED — import_files.py derives
+   dt=<today UTC> matching the ingestion Lambda's output keys.
 4. **Lambda ingestion source**: app fetches from
    `raw.githubusercontent.com/krohit-bkk/attendance_system/main/data_generator/output/...`
    — external repo acting as the sample data source. Leave as-is unless the
@@ -346,3 +345,16 @@ qa/prod states do not exist yet.
   defaults remain as documentation but are not relied on for script-facing
   args. Rule: anything getResolvedOptions parses must be supplied per run by
   the orchestrator.
+- Third run's error (ValueError: dest= is required for options like '--')
+  was source corruption, not infra: app.py line 16 had become
+  `getResolvedOptions(sys.argv, ['JOB_NAMEbucket-name', ''])` — inner quotes
+  lost — present identically in the repo file, the S3 entry script, and the
+  zip. That also retroactively explains the earlier KeyError 'bucket-name'
+  (the parser was never asked for that option). Fix: restored
+  ['JOB_NAME', 'bucket-name']; etag-bound objects republished both artefacts
+  automatically and S3+zip now show the corrected line. Also closed the
+  long-standing input-date gap in import_files.py: it now derives
+  attendance/raw/dt=<today UTC>/ to mirror the ingestion Lambda instead of
+  hard-coding dt=2026-11-01. Lesson: quote-mangling in a source file ships
+  silently through etag-bound artefact publishing — eyeball the exact failing
+  source line in CloudWatch traces before blaming orchestrator wiring.
