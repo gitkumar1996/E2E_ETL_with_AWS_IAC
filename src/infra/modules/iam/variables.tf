@@ -40,3 +40,39 @@ variable "github_actions_extra_allowed_subjects" {
   type        = list(string)
   default     = []
 }
+
+# --- Ingestion Lambda execution role --------------------------------------
+
+variable "ingestion_lambda_service_name" {
+  description = "Service-name part of the ingestion Lambda function (<region>-<env>-<name>)."
+  type        = string
+  default     = "data-ingestion-lambda-001"
+}
+
+variable "ingestion_lambda_role_name" {
+  description = "Service-name part of the ingestion Lambda execution role."
+  type        = string
+  default     = "data-ingestion-lambda-001-role-01"
+}
+
+variable "ingestion_lambda_cloudwatch_policy_name" {
+  description = "Service-name part of the Lambda CloudWatch logging policy."
+  type        = string
+  default     = "data-ingestion-lambda-001-cloudwatch-policy"
+}
+
+variable "ingestion_lambda_s3_policy_name" {
+  description = "Service-name part of the Lambda S3 access policy."
+  type        = string
+  default     = "data-ingestion-lambda-001-s3-policy"
+}
+
+variable "data_bucket_name" {
+  description = "Workload data bucket the ingestion Lambda writes to."
+  type        = string
+}
+
+variable "data_bucket_arn" {
+  description = "Workload data bucket ARN used in the Lambda S3 policy resources."
+  type        = string
+}

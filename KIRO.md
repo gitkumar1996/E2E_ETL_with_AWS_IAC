@@ -117,15 +117,33 @@ name/ARN, glue artifact path), and `main.tf` wiring `module "iam"` and
 Modules done:
 
 - `modules/iam` — GitHub OIDC provider + CI deploy role (details in §3).
-  Service execution roles will be added here when the user supplies them.
+  Ingestion Lambda execution role
+  `ap-south-1-dev-data-ingestion-lambda-001-role-01` (trust:
+  lambda.amazonaws.com) with two inline policies derived from the user's
+  supplied JSON: `...-001-cloudwatch-policy` (CreateLogGroup account-wide,
+  CreateLogStream/PutLogEvents scoped to
+  `/aws/lambda/ap-south-1-dev-data-ingestion-lambda-001:*`) and
+  `...-001-s3-policy` (GetObject/PutObject/ListBucket on the workload bucket
+  + `/*`). Service roles for Glue and Step Functions will be added here too.
 - `modules/s3` — workload bucket management: ownership controls
   (BucketOwnerEnforced), versioning (toggle), SSE AES-256 + bucket key,
   public-access block, deny-non-TLS policy. Outputs include
   `glue_artifact_s3_path = s3://ap-south-1-dev-attendance-system-001/artifacts/glue/attendance.zip`,
   `raw_data_prefix = attendance/raw/`, `output_data_prefix = attendance/processed/`.
+- `modules/lambda` — ingestion Lambda
+  `ap-south-1-dev-data-ingestion-lambda-001` (python3.12,
+  `app.lambda_handler`, timeout 120s, memory 128MB) packaged at plan time by
+  Terraform's `archive_file` from `src/code/lambda/ingestion` into
+  `src/infra/build/<function>.zip` (gitignored); `source_code_hash` drives
+  redeploy on source change. Provider `hashicorp/archive` v2.8.1 added to the
+  lock file. Role/policy names carry the `<region>-<env>-` prefix (IAM names
+  are account-unique; qa/prod will define their own instances) even though
+  the user's input listed bare service names — user was told and did not
+  object; the log-group ARN in their own policy assumes the prefixed function
+  name.
 
-Modules still to build (agreed order): iam service roles → lambda → glue →
-glue catalog (database + output table) → step-functions → eventbridge →
+Modules still to build (agreed order): iam service roles for glue/states →
+glue → glue catalog (database + output table) → step-functions → eventbridge →
 GitHub Actions workflows → README.md polish.
 
 Dev state file: `infra/terraform/dev/terraform.tfstate` in the state bucket.
@@ -197,3 +215,10 @@ qa/prod states do not exist yet.
   its settings (ownership, versioning, SSE, PAB, TLS-deny policy) applied:
   5 added, 1 changed, 0 destroyed.
 - This KIRO.md created at the end of the bootstrap + S3 steps.
+- Lambda step: added `modules/lambda` plus ingestion Lambda role/policies in
+  `modules/iam`; applied cleanly (4 added, 0 destroyed) creating role, both
+  policies, and function
+  `arn:aws:lambda:ap-south-1:766839612515:function:ap-south-1-dev-data-ingestion-lambda-001`;
+  deployed config verified via `aws lambda get-function-configuration`
+  (python3.12, handler app.lambda_handler, timeout 120, role attached, code
+  size 1498 bytes).

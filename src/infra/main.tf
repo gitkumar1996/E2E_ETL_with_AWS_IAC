@@ -13,6 +13,13 @@ module "iam" {
   account_id               = local.account_id
   github_repository        = var.github_repository
   github_actions_role_name = var.github_actions_role_name
+
+  ingestion_lambda_service_name           = var.ingestion_lambda_service_name
+  ingestion_lambda_role_name              = "data-ingestion-lambda-001-role-01"
+  ingestion_lambda_cloudwatch_policy_name = "data-ingestion-lambda-001-cloudwatch-policy"
+  ingestion_lambda_s3_policy_name         = "data-ingestion-lambda-001-s3-policy"
+  data_bucket_name                        = module.s3.data_bucket_name
+  data_bucket_arn                         = module.s3.data_bucket_arn
 }
 
 module "s3" {
@@ -22,4 +29,16 @@ module "s3" {
   env              = var.env
   project_name     = var.project_name
   data_bucket_name = var.data_bucket_name
+}
+
+module "lambda" {
+  source = "./modules/lambda"
+
+  aws_region                    = var.aws_region
+  env                           = var.env
+  project_name                  = var.project_name
+  ingestion_lambda_service_name = var.ingestion_lambda_service_name
+  ingestion_lambda_role_arn     = module.iam.ingestion_lambda_execution_role_arn
+  source_dir                    = "${path.module}/../code/lambda/ingestion"
+  timeout                       = 120
 }

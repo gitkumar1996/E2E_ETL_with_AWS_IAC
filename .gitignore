@@ -12,3 +12,4 @@ tfplan
 # Python / build artifacts
 __pycache__/
 *.zip
+build/

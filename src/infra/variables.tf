@@ -50,3 +50,9 @@ variable "data_bucket_name" {
   type        = string
   default     = "ap-south-1-dev-attendance-system-001"
 }
+
+variable "ingestion_lambda_service_name" {
+  description = "Service-name part of the ingestion Lambda function and its IAM objects."
+  type        = string
+  default     = "data-ingestion-lambda-001"
+}

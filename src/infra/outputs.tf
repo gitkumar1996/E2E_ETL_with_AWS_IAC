@@ -38,3 +38,19 @@ output "glue_artifact_s3_path" {
   value       = module.s3.glue_artifact_s3_path
 }
 
+output "ingestion_lambda_function_name" {
+  description = "Name of the ingestion Lambda function."
+  value       = module.lambda.ingestion_lambda_function_name
+}
+
+output "ingestion_lambda_function_arn" {
+  description = "ARN of the ingestion Lambda function."
+  value       = module.lambda.ingestion_lambda_function_arn
+}
+
+output "ingestion_lambda_role_arn" {
+  description = "ARN of the ingestion Lambda execution role."
+  value       = module.iam.ingestion_lambda_execution_role_arn
+}
+
+

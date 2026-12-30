@@ -73,3 +73,89 @@ resource "aws_iam_role_policy_attachment" "github_actions_admin" {
   role       = aws_iam_role.github_actions_deploy.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
+
+# ---------------------------------------------------------------------------
+# Ingestion Lambda execution role and policies.
+# Role/policy names carry the <region>-<env>- prefix because IAM names are
+# unique account-wide and qa/prod states will define their own instances.
+# ---------------------------------------------------------------------------
+
+locals {
+  ingestion_lambda_function_name = "${var.aws_region}-${var.env}-${var.ingestion_lambda_service_name}"
+
+  ingestion_lambda_role_full_name         = "${var.aws_region}-${var.env}-${var.ingestion_lambda_role_name}"
+  ingestion_lambda_cloudwatch_policy_name = "${var.aws_region}-${var.env}-${var.ingestion_lambda_cloudwatch_policy_name}"
+  ingestion_lambda_s3_policy_name         = "${var.aws_region}-${var.env}-${var.ingestion_lambda_s3_policy_name}"
+}
+
+data "aws_iam_policy_document" "lambda_assume" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["lambda.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "ingestion_lambda_execution" {
+  name                 = local.ingestion_lambda_role_full_name
+  description          = "Execution role for the attendance data ingestion Lambda (${var.env})."
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume.json
+  max_session_duration = 3600
+}
+
+data "aws_iam_policy_document" "ingestion_lambda_cloudwatch" {
+  statement {
+    sid    = "Statement1"
+    effect = "Allow"
+
+    actions   = ["logs:CreateLogGroup"]
+    resources = ["arn:aws:logs:${var.aws_region}:${var.account_id}:*"]
+  }
+
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "logs:CreateLogStream",
+      "logs:PutLogEvents",
+    ]
+
+    resources = [
+      "arn:aws:logs:${var.aws_region}:${var.account_id}:log-group:/aws/lambda/${local.ingestion_lambda_function_name}:*",
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "ingestion_lambda_cloudwatch" {
+  name   = local.ingestion_lambda_cloudwatch_policy_name
+  role   = aws_iam_role.ingestion_lambda_execution.id
+  policy = data.aws_iam_policy_document.ingestion_lambda_cloudwatch.json
+}
+
+data "aws_iam_policy_document" "ingestion_lambda_s3" {
+  statement {
+    sid    = "Statement1"
+    effect = "Allow"
+
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:ListBucket",
+    ]
+
+    resources = [
+      var.data_bucket_arn,
+      "${var.data_bucket_arn}/*",
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "ingestion_lambda_s3" {
+  name   = local.ingestion_lambda_s3_policy_name
+  role   = aws_iam_role.ingestion_lambda_execution.id
+  policy = data.aws_iam_policy_document.ingestion_lambda_s3.json
+}
