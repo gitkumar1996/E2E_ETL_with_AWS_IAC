@@ -130,10 +130,17 @@ data "aws_iam_policy_document" "ingestion_lambda_cloudwatch" {
   }
 }
 
-resource "aws_iam_role_policy" "ingestion_lambda_cloudwatch" {
-  name   = local.ingestion_lambda_cloudwatch_policy_name
-  role   = aws_iam_role.ingestion_lambda_execution.id
-  policy = data.aws_iam_policy_document.ingestion_lambda_cloudwatch.json
+# Managed (customer-managed) policies, attached to the role, so they remain
+# reusable standalone objects rather than role-owned inline documents.
+resource "aws_iam_policy" "ingestion_lambda_cloudwatch" {
+  name        = local.ingestion_lambda_cloudwatch_policy_name
+  description = "CloudWatch Logs access for the attendance ingestion Lambda (${var.env})."
+  policy      = data.aws_iam_policy_document.ingestion_lambda_cloudwatch.json
+}
+
+resource "aws_iam_role_policy_attachment" "ingestion_lambda_cloudwatch" {
+  role       = aws_iam_role.ingestion_lambda_execution.name
+  policy_arn = aws_iam_policy.ingestion_lambda_cloudwatch.arn
 }
 
 data "aws_iam_policy_document" "ingestion_lambda_s3" {
@@ -154,8 +161,13 @@ data "aws_iam_policy_document" "ingestion_lambda_s3" {
   }
 }
 
-resource "aws_iam_role_policy" "ingestion_lambda_s3" {
-  name   = local.ingestion_lambda_s3_policy_name
-  role   = aws_iam_role.ingestion_lambda_execution.id
-  policy = data.aws_iam_policy_document.ingestion_lambda_s3.json
+resource "aws_iam_policy" "ingestion_lambda_s3" {
+  name        = local.ingestion_lambda_s3_policy_name
+  description = "S3 access for the attendance ingestion Lambda (${var.env})."
+  policy      = data.aws_iam_policy_document.ingestion_lambda_s3.json
+}
+
+resource "aws_iam_role_policy_attachment" "ingestion_lambda_s3" {
+  role       = aws_iam_role.ingestion_lambda_execution.name
+  policy_arn = aws_iam_policy.ingestion_lambda_s3.arn
 }

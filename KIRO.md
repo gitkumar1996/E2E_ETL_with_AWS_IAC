@@ -124,7 +124,10 @@ Modules done:
   CreateLogStream/PutLogEvents scoped to
   `/aws/lambda/ap-south-1-dev-data-ingestion-lambda-001:*`) and
   `...-001-s3-policy` (GetObject/PutObject/ListBucket on the workload bucket
-  + `/*`). Service roles for Glue and Step Functions will be added here too.
+  + `/*`). Both are customer-managed policies (`aws_iam_policy` +
+  `aws_iam_role_policy_attachment`), NOT inline role policies — user
+  explicitly corrected this. Keep that pattern for all future service
+  policies. Service roles for Glue and Step Functions will be added here too.
 - `modules/s3` — workload bucket management: ownership controls
   (BucketOwnerEnforced), versioning (toggle), SSE AES-256 + bucket key,
   public-access block, deny-non-TLS policy. Outputs include
@@ -222,3 +225,7 @@ qa/prod states do not exist yet.
   deployed config verified via `aws lambda get-function-configuration`
   (python3.12, handler app.lambda_handler, timeout 120, role attached, code
   size 1498 bytes).
+- Policy fix: converted both ingestion Lambda policies from inline
+  `aws_iam_role_policy` to managed `aws_iam_policy` + attachment (4 added,
+  2 destroyed); verified via `list-attached-role-policies` (both managed
+  policies attached) and `list-role-policies` (empty).

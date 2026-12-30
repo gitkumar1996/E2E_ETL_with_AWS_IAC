@@ -27,3 +27,13 @@ output "ingestion_lambda_execution_role_name" {
   description = "Name of the ingestion Lambda execution role."
   value       = aws_iam_role.ingestion_lambda_execution.name
 }
+
+output "ingestion_lambda_cloudwatch_policy_arn" {
+  description = "ARN of the ingestion Lambda CloudWatch managed policy."
+  value       = aws_iam_policy.ingestion_lambda_cloudwatch.arn
+}
+
+output "ingestion_lambda_s3_policy_arn" {
+  description = "ARN of the ingestion Lambda S3 managed policy."
+  value       = aws_iam_policy.ingestion_lambda_s3.arn
+}
