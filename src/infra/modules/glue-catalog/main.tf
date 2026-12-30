@@ -7,6 +7,8 @@
 # description/tag on the database and table created inside the account's
 # catalog. Env scoping lives on that catalog identity while database and table
 # names stay stable, so downstream consumers switch catalogs without renaming.
+# The database additionally carries an -<env> suffix because the implicit
+# catalog is not a distinct addressable entity per environment.
 # Caveat recorded in KIRO.md: qa/prod states in the SAME account-region would
 # collide on these unprefixed names; they need their own account/region or a
 # revisit of the catalog layer.
@@ -14,13 +16,15 @@
 # Schema mirrors the Glue job's final dataframe (see
 # src/code/glue/scripts/transformations/calculations.py): timestamps and the
 # shift date keep their temporal types; duration columns are HH:MM strings
-# because the job converts them before writing. Physical layout is plain
-# Parquet under attendance/output/, written non-partitioned by the job.
+# because the job converts them before writing. Physical layout is Parquet
+# under attendance/output/, hive-partitioned by org_id and shift_date via the
+# job's .partitionBy("org_id","shift_date"); those two columns are declared
+# as partition keys (not storage columns) per Hive convention.
 # ---------------------------------------------------------------------------
 
 locals {
   catalog_name  = "${var.aws_region}-${var.env}-${var.catalog_service_name}"
-  database_name = var.database_service_name
+  database_name = "${var.database_service_name}-${var.env}"
   table_name    = var.table_service_name
 
   table_location = "s3://${var.data_bucket_name}/${var.output_data_prefix}"
@@ -55,10 +59,6 @@ resource "aws_glue_catalog_table" "attendance_status" {
     }
 
     columns {
-      name = "org_id"
-      type = "string"
-    }
-    columns {
       name = "employee_id"
       type = "string"
     }
@@ -75,10 +75,6 @@ resource "aws_glue_catalog_table" "attendance_status" {
     columns {
       name = "shift_type"
       type = "string"
-    }
-    columns {
-      name = "shift_date"
-      type = "date"
     }
     columns {
       name = "shift_start_time"
@@ -124,5 +120,14 @@ resource "aws_glue_catalog_table" "attendance_status" {
       name = "attendance_status"
       type = "string"
     }
+  }
+
+  partition_keys {
+    name = "org_id"
+    type = "string"
+  }
+  partition_keys {
+    name = "shift_date"
+    type = "date"
   }
 }

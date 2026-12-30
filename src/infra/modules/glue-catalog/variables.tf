@@ -20,7 +20,7 @@ variable "catalog_service_name" {
 }
 
 variable "database_service_name" {
-  description = "Glue database name; deliberately NOT env-prefixed (catalog carries the env scope)."
+  description = "Glue database service name; -<env> is appended to form the full database name."
   type        = string
   default     = "attendance-system"
 }

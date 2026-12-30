@@ -41,7 +41,7 @@ def main():
     final_status_df.show(truncate=False)
 
     final_output_path = f"s3://{bucket_name}/attendance/output/"
-    final_status_df.write.mode("overwrite").save(final_output_path)
+    final_status_df.write.partitionBy("org_id", "shift_date").mode("overwrite").save(final_output_path)
     
     logger("INFO", "Attendance Tracker is completed...")
 

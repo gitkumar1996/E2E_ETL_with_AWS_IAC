@@ -76,7 +76,7 @@ variable "glue_catalog_service_name" {
 }
 
 variable "glue_catalog_database_name" {
-  description = "Glue database name (not env-prefixed; catalog carries the env scope)."
+  description = "Glue database service name; the module appends -<env> to form the full database name."
   type        = string
   default     = "attendance-system"
 }

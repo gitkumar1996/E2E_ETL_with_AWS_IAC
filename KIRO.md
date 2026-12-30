@@ -167,15 +167,17 @@ Modules done:
   Catalog identity `ap-south-1-dev-attendance` (user's "attedance" confirmed
   as typo) is carried as description/tag on the database and table, since AWS
   Glue has one implicit catalog per account-region with no nameable catalog
-  resource. Database `attendance-system` and table `attendance-status` are
-  deliberately NOT env-prefixed (user's explicit call: env scope lives on the
-  catalog so downstream apps switch catalogs with stable names). Table is
-  EXTERNAL_TABLE over Parquet at
-  `s3://ap-south-1-dev-attendance-system-001/attendance/output/` with a
-  17-column schema mirroring the job's final dataframe (temporal types for
-  timestamps/shift_date; HH:MM strings for duration columns). CAVEAT logged
-  for qa/prod: same account-region states would collide on these unprefixed
-  names; they need their own account/region or a catalog-layer revisit.
+  resource. Database `attendance-system-<env>` (env suffix appended after the
+  user's correction that the implicit catalog is not a distinct addressable
+  entity) and table `attendance-status` (still stable across envs since the
+  database is now env-scoped). Table is EXTERNAL_TABLE over Parquet at
+  `s3://ap-south-1-dev-attendance-system-001/attendance/output/`, hive-
+  partitioned by org_id (string) and shift_date (date) matching the job's
+  `.partitionBy("org_id","shift_date")`; the 15 storage columns mirror the
+  job's final dataframe (temporal types for timestamps; HH:MM strings for
+  duration columns; org_id/shift_date live in PartitionKeys per Hive
+  convention). CAVEAT resolved by the -<env> suffix: qa/prod databases no
+  longer collide.
 
 Modules still to build (agreed order): step-functions → eventbridge →
 GitHub Actions workflows → README.md polish. Step Functions state-machine
@@ -279,3 +281,11 @@ qa/prod states do not exist yet.
   to match the user's app.py line-43 edit (also committed). Provider syntax
   catches: block is `ser_de_info` (not serde_info) and aws_glue_catalog_table
   takes no tags argument.
+- Catalog follow-ups (user-requested): database renamed to
+  attendance-system-dev (forces replacement of db+table: 2 added, 2
+  destroyed), and the table now declares partition_keys org_id (string) and
+  shift_date (date), removed from storage columns per Hive convention,
+  matching the user's app.py `.partitionBy("org_id","shift_date")` edit
+  (committed together). Verified via get-table: location, 15 storage
+  columns, PartitionKeys org_id/shift_date. Partition discovery after job
+  runs will need MSCK REPAIR TABLE or a crawler — noted as pending item.
