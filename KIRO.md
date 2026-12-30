@@ -289,3 +289,14 @@ qa/prod states do not exist yet.
   (committed together). Verified via get-table: location, 15 storage
   columns, PartitionKeys org_id/shift_date. Partition discovery after job
   runs will need MSCK REPAIR TABLE or a crawler — noted as pending item.
+- Artefact sync gotcha found and fixed: `aws_s3_object` with only `source`
+  set does NOT detect source-file edits (source is a static path; etag is
+  remote-computed), so two app.py edits silently never reached S3 — the Glue
+  console still showed the old attendance/raw/output code. Fix: bind
+  `etag = filemd5(...)` on the entry-script object and
+  `etag = archive_file.output_md5` on the zip so content changes always show
+  as plan diffs. After the fix both objects updated (and the zip again after
+  adding `excludes = [".DS_Store"]` — archive provider v2.8 uses an excludes
+  list attribute, not exclude blocks — verified the zip now contains only
+  app.py, transformations/, utils/). Apply the same etag-binding pattern to
+  any future uploaded artefacts.

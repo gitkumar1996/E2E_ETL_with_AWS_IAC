@@ -30,6 +30,9 @@ data "archive_file" "glue_scripts" {
   type        = "zip"
   source_dir  = var.source_dir
   output_path = local.artifact_zip
+
+  # Keep OS junk out of the published artefact.
+  excludes = [".DS_Store"]
 }
 
 resource "aws_s3_object" "glue_scripts_zip" {
@@ -38,6 +41,10 @@ resource "aws_s3_object" "glue_scripts_zip" {
 
   source       = data.archive_file.glue_scripts.output_path
   content_type = "application/zip"
+
+  # Bind the S3 etag to the zip's md5 so source edits surface as plan diffs;
+  # `source` alone is a static path and never triggers an object update.
+  etag = data.archive_file.glue_scripts.output_md5
 
   tags = {
     Name = "${local.job_name}-scripts-zip"
@@ -50,6 +57,9 @@ resource "aws_s3_object" "glue_entry_script" {
 
   source       = "${var.source_dir}/app.py"
   content_type = "text/x-python"
+
+  # Same rationale as the zip object: tie the etag to the local file digest.
+  etag = filemd5("${var.source_dir}/app.py")
 
   tags = {
     Name = "${local.job_name}-entry-script"
