@@ -1,19 +1,6 @@
-# -----------------------------------------------------------------------------
 # tf-plan.yml
-#
-# Runs on every push to main and on every PR targeting main.
-# Steps: fmt check → init → validate → plan (output posted as job summary).
-#
-# Required GitHub repository secrets:
-#   AWS_ROLE_ARN          ARN of the OIDC deploy role
-#
-# Required GitHub repository variables:
-#   AWS_REGION            e.g. ap-south-1
-#   ENV                   e.g. dev
-#   TF_STATE_BUCKET       e.g. ap-south-1-attendance-system-tf-001
-#   TF_STATE_KEY          e.g. infra/terraform/dev/terraform.tfstate
-#   DATA_BUCKET_NAME      e.g. ap-south-1-dev-attendance-system-001
-# -----------------------------------------------------------------------------
+# Runs on push to main and on PRs targeting main.
+# Steps: fmt check -> init -> validate -> plan
 
 name: tf-plan
 
@@ -42,32 +29,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Debug – confirm variables are set
+      - name: Debug - confirm variables are set
         run: |
           echo "AWS_REGION      = ${{ vars.AWS_REGION }}"
           echo "ENV             = ${{ vars.ENV }}"
           echo "TF_STATE_BUCKET = ${{ vars.TF_STATE_BUCKET }}"
-          echo "AWS_ROLE_ARN is set: ${{ secrets.AWS_ROLE_ARN != '' }}"
 
-      - name: Debug – decode OIDC token claims
+      - name: Debug - decode OIDC token sub claim
         run: |
-          TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | python3 -c "
-import sys, json
-resp = json.load(sys.stdin)
-token = resp['value']
-import base64
-parts = token.split('.')
-payload = parts[1] + '=='
-decoded = base64.urlsafe_b64decode(payload)
-claims = json.loads(decoded)
-print('sub:', claims.get('sub'))
-print('aud:', claims.get('aud'))
-print('iss:', claims.get('iss'))
-print('repository:', claims.get('repository'))
-print('ref:', claims.get('ref'))
-print('event_name:', claims.get('event_name'))
-")
+          RESP=$(curl -sSf \
+            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com")
+          TOKEN=$(echo "${RESP}" | cut -d'"' -f4)
+          PAYLOAD=$(echo "${TOKEN}" | cut -d'.' -f2 | tr '_-' '/+')
+          echo "${PAYLOAD}==" | base64 -d 2>/dev/null || true
 
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v4
