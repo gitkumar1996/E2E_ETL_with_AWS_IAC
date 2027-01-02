@@ -494,7 +494,7 @@ def calculate_attendance_status(logger: Logger, dataframes: dict[DataFrame]) -> 
     # stage_2_df.filter("Org_ID = 1 and Employee_ID = 1").orderBy("Shift_Date").show(5, truncate=False)
 
 
-# My work:
+    # My work:
     # Stage-3: Punch based calculations
     stage_3_df = get_time_calculation(
         stage_2_df=stage_2_df

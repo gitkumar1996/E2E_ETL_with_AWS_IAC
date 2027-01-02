@@ -117,6 +117,14 @@ resource "aws_glue_catalog_table" "attendance_status" {
       type = "string"
     }
     columns {
+      name = "single_punch_orgs"
+      type = "int"
+    }
+    columns {
+      name = "is_single_punch_enabled"
+      type = "boolean"
+    }
+    columns {
       name = "attendance_status"
       type = "string"
     }
