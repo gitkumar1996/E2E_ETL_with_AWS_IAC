@@ -42,11 +42,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Debug – confirm variables are set
+        run: |
+          echo "AWS_REGION = ${{ vars.AWS_REGION }}"
+          echo "ENV        = ${{ vars.ENV }}"
+          echo "TF_STATE_BUCKET = ${{ vars.TF_STATE_BUCKET }}"
+          echo "AWS_ROLE_ARN is set: ${{ secrets.AWS_ROLE_ARN != '' }}"
+
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
