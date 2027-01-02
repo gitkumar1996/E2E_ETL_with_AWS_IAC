@@ -23,6 +23,26 @@ variable "github_repository" {
   type        = string
 }
 
+variable "github_owner" {
+  description = "GitHub account owner username (without numeric ID suffix)."
+  type        = string
+}
+
+variable "github_owner_id" {
+  description = "GitHub account owner numeric ID (visible in the OIDC token sub claim)."
+  type        = string
+}
+
+variable "github_repo_name" {
+  description = "GitHub repository name without owner prefix."
+  type        = string
+}
+
+variable "github_repository_id" {
+  description = "GitHub repository numeric ID (visible in the OIDC token sub claim)."
+  type        = string
+}
+
 variable "github_actions_role_name" {
   description = "Service-name part of the CI deploy role (<region>-<env>-<name>)."
   type        = string

@@ -39,6 +39,30 @@ variable "github_repository" {
   default     = "gitkumar1996/E2E_ETL_with_AWS_IAC"
 }
 
+variable "github_owner" {
+  description = "GitHub account owner username."
+  type        = string
+  default     = "gitkumar1996"
+}
+
+variable "github_owner_id" {
+  description = "GitHub account owner numeric ID (from OIDC token sub claim)."
+  type        = string
+  default     = "180855762"
+}
+
+variable "github_repo_name" {
+  description = "GitHub repository name without owner prefix."
+  type        = string
+  default     = "E2E_ETL_with_AWS_IAC"
+}
+
+variable "github_repository_id" {
+  description = "GitHub repository numeric ID (from OIDC token sub claim)."
+  type        = string
+  default     = "1516820204"
+}
+
 variable "github_actions_role_name" {
   description = "Service-name part of the CI deploy role (<region>-<env>-<name>)."
   type        = string

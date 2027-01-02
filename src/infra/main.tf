@@ -12,6 +12,10 @@ module "iam" {
   project_name             = var.project_name
   account_id               = local.account_id
   github_repository        = var.github_repository
+  github_owner             = var.github_owner
+  github_owner_id          = var.github_owner_id
+  github_repo_name         = var.github_repo_name
+  github_repository_id     = var.github_repository_id
   github_actions_role_name = var.github_actions_role_name
 
   ingestion_lambda_service_name           = var.ingestion_lambda_service_name

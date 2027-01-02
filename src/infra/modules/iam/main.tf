@@ -16,7 +16,11 @@ locals {
 
   github_actions_allowed_subjects = concat(
     [for branch in var.github_actions_allowed_branches : "repo:${var.github_repository}:ref:${branch}"],
-    ["repo:${var.github_repository}:pull_request"],
+    [
+      "repo:${var.github_repository}:pull_request",
+      "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo_name}@${var.github_repository_id}:pull_request",
+      "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo_name}@${var.github_repository_id}:ref:refs/heads/main",
+    ],
     var.github_actions_extra_allowed_subjects,
   )
 }

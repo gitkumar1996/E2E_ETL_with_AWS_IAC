@@ -60,7 +60,7 @@ variable "number_of_workers" {
 variable "max_retries" {
   description = "Job run retries on failure."
   type        = number
-  default     = 1
+  default     = 0
 }
 
 variable "job_timeout_minutes" {
