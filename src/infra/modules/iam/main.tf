@@ -1,82 +1,12 @@
 # ---------------------------------------------------------------------------
-# GitHub OIDC federation and the CI deploy role.
+# Service execution roles for the attendance ETL pipeline.
 #
-# Terraform itself creates these resources on a one-time local apply (the
-# pipeline cannot assume a role that does not exist yet). After that, the
-# pipeline owns them through state like every other resource.
-#
-# Service execution roles (Lambda, Glue, Step Functions) will be added to
-# this module as the respective services are built.
+# GitHub Actions OIDC provider and deploy role are intentionally NOT managed
+# here. They are bootstrapped once via src/bootstrap/setup_oidc.sh before
+# the pipeline runs for the first time. Managing them in TF would require
+# the pipeline to already be authenticated to create its own auth, creating
+# a chicken-and-egg dependency.
 # ---------------------------------------------------------------------------
-
-locals {
-  github_oidc_url = "https://token.actions.githubusercontent.com"
-
-  github_actions_role_full_name = "${var.aws_region}-${var.env}-${var.github_actions_role_name}"
-
-  github_actions_allowed_subjects = concat(
-    [for branch in var.github_actions_allowed_branches : "repo:${var.github_repository}:ref:${branch}"],
-    [
-      "repo:${var.github_repository}:pull_request",
-      "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo_name}@${var.github_repository_id}:pull_request",
-      "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo_name}@${var.github_repository_id}:ref:refs/heads/main",
-    ],
-    var.github_actions_extra_allowed_subjects,
-  )
-}
-
-# The provider registers GitHub Actions as a federated identity in this account.
-# thumbprint_list is a placeholder (40 hex chars) by design: AWS validates the
-# GitHub certificate chain against its trusted CA library, not this value.
-resource "aws_iam_openid_connect_provider" "github" {
-  url             = local.github_oidc_url
-  client_id_list  = ["sts.amazonaws.com"]
-  thumbprint_list = ["0000000000000000000000000000000000000000"]
-
-  tags = {
-    Name        = local.github_actions_role_full_name
-    Description = "GitHub Actions OIDC provider for ${var.project_name}"
-  }
-}
-
-data "aws_iam_policy_document" "github_actions_trust" {
-  statement {
-    effect  = "Allow"
-    actions = ["sts:AssumeRoleWithWebIdentity"]
-
-    principals {
-      type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "token.actions.githubusercontent.com:aud"
-      values   = ["sts.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringLike"
-      variable = "token.actions.githubusercontent.com:sub"
-      values   = local.github_actions_allowed_subjects
-    }
-  }
-}
-
-# Deploy role assumed by the pipeline via OIDC. Broad permissions for now
-# (Terraform manages IAM, Glue, Lambda, Step Functions, EventBridge, S3 and
-# the catalog); tighten once the resource set stabilises.
-resource "aws_iam_role" "github_actions_deploy" {
-  name                 = local.github_actions_role_full_name
-  description          = "CI deploy role for ${var.project_name} (${var.env}), federated via GitHub OIDC."
-  assume_role_policy   = data.aws_iam_policy_document.github_actions_trust.json
-  max_session_duration = 3600
-}
-
-resource "aws_iam_role_policy_attachment" "github_actions_admin" {
-  role       = aws_iam_role.github_actions_deploy.name
-  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
-}
 
 # ---------------------------------------------------------------------------
 # Ingestion Lambda execution role and policies.
@@ -90,6 +20,13 @@ locals {
   ingestion_lambda_role_full_name         = "${var.aws_region}-${var.env}-${var.ingestion_lambda_role_name}"
   ingestion_lambda_cloudwatch_policy_name = "${var.aws_region}-${var.env}-${var.ingestion_lambda_cloudwatch_policy_name}"
   ingestion_lambda_s3_policy_name         = "${var.aws_region}-${var.env}-${var.ingestion_lambda_s3_policy_name}"
+
+  glue_etl_role_full_name = "${var.aws_region}-${var.env}-${var.glue_etl_role_name}"
+  glue_etl_s3_policy_name = "${var.aws_region}-${var.env}-${var.glue_etl_s3_policy_name}"
+
+  glue_etl_job_arn          = "arn:aws:glue:${var.aws_region}:${var.account_id}:job/${var.aws_region}-${var.env}-${var.glue_etl_service_name}"
+  orchestration_role_name   = "${var.aws_region}-${var.env}-${var.orchestration_role_name}"
+  orchestration_glue_policy = "${var.aws_region}-${var.env}-${var.orchestration_glue_policy_name}"
 }
 
 data "aws_iam_policy_document" "lambda_assume" {
@@ -113,10 +50,10 @@ resource "aws_iam_role" "ingestion_lambda_execution" {
 
 data "aws_iam_policy_document" "ingestion_lambda_cloudwatch" {
   statement {
-    sid    = "Statement1"
-    effect = "Allow"
+    sid     = "Statement1"
+    effect  = "Allow"
+    actions = ["logs:CreateLogGroup"]
 
-    actions   = ["logs:CreateLogGroup"]
     resources = ["arn:aws:logs:${var.aws_region}:${var.account_id}:*"]
   }
 
@@ -134,8 +71,6 @@ data "aws_iam_policy_document" "ingestion_lambda_cloudwatch" {
   }
 }
 
-# Managed (customer-managed) policies, attached to the role, so they remain
-# reusable standalone objects rather than role-owned inline documents.
 resource "aws_iam_policy" "ingestion_lambda_cloudwatch" {
   name        = local.ingestion_lambda_cloudwatch_policy_name
   description = "CloudWatch Logs access for the attendance ingestion Lambda (${var.env})."
@@ -176,20 +111,8 @@ resource "aws_iam_role_policy_attachment" "ingestion_lambda_s3" {
   policy_arn = aws_iam_policy.ingestion_lambda_s3.arn
 }
 
-locals {
-  glue_etl_role_full_name = "${var.aws_region}-${var.env}-${var.glue_etl_role_name}"
-  glue_etl_s3_policy_name = "${var.aws_region}-${var.env}-${var.glue_etl_s3_policy_name}"
-
-  glue_etl_job_arn          = "arn:aws:glue:${var.aws_region}:${var.account_id}:job/${var.aws_region}-${var.env}-${var.glue_etl_service_name}"
-  orchestration_role_name   = "${var.aws_region}-${var.env}-${var.orchestration_role_name}"
-  orchestration_glue_policy = "${var.aws_region}-${var.env}-${var.orchestration_glue_policy_name}"
-}
-
 # ---------------------------------------------------------------------------
 # Glue ETL service role and policies.
-# Trust is glue.amazonaws.com; permissions come from the user-supplied S3
-# managed policy plus the AWS-managed AWSGlueServiceRole and
-# AWSGlueConsoleFullAccess policies.
 # ---------------------------------------------------------------------------
 
 data "aws_iam_policy_document" "glue_assume" {
@@ -253,12 +176,6 @@ resource "aws_iam_role_policy_attachment" "glue_etl_console" {
 
 # ---------------------------------------------------------------------------
 # Step Functions orchestration execution role and policies.
-# Trust states.amazonaws.com. Lambda invocation comes from the AWS-managed
-# AWSLambdaRole policy (lambda:InvokeFunction). Glue integration comes from a
-# managed policy holding the user-supplied StartJobRun statement verbatim
-# plus the polling actions the .sync integration pattern requires
-# (GetJobRun/GetJobRuns/BatchStopJobRun), so the state machine waits for the
-# ETL outcome instead of going green on invocation alone.
 # ---------------------------------------------------------------------------
 
 data "aws_iam_policy_document" "orchestration_assume" {
@@ -287,9 +204,8 @@ resource "aws_iam_role_policy_attachment" "orchestration_lambda" {
 
 data "aws_iam_policy_document" "orchestration_glue" {
   statement {
-    sid    = "Statement1"
-    effect = "Allow"
-
+    sid       = "Statement1"
+    effect    = "Allow"
     actions   = ["glue:StartJobRun"]
     resources = ["*"]
   }

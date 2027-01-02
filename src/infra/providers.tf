@@ -17,7 +17,6 @@ provider "aws" {
       Project     = var.project_name
       Environment = var.env
       ManagedBy   = "terraform"
-      Repository  = var.github_repository
     }
   }
 }

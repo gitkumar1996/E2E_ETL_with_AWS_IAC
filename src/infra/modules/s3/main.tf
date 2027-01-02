@@ -14,6 +14,10 @@
 resource "aws_s3_bucket" "data" {
   bucket = var.data_bucket_name
 
+  # force_destroy allows TF destroy to empty the bucket even when versioning
+  # is enabled, avoiding manual cleanup of null-versioned delete markers.
+  force_destroy = true
+
   tags = {
     Name = var.data_bucket_name
   }

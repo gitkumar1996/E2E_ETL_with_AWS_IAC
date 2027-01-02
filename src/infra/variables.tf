@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------
 # Root input variables.
 # Values flow in from GitHub Actions (repository variables / workflow inputs)
-# on CI runs, and from defaults or -var overrides on the one-time local applies.
+# on CI runs, and from defaults or -var overrides for local applies.
 # ---------------------------------------------------------------------------
 
 variable "aws_region" {
@@ -33,44 +33,8 @@ variable "project_name" {
   default     = "attendance-system"
 }
 
-variable "github_repository" {
-  description = "GitHub repository (owner/name) trusted for OIDC federation."
-  type        = string
-  default     = "gitkumar1996/E2E_ETL_with_AWS_IAC"
-}
-
-variable "github_owner" {
-  description = "GitHub account owner username."
-  type        = string
-  default     = "gitkumar1996"
-}
-
-variable "github_owner_id" {
-  description = "GitHub account owner numeric ID (from OIDC token sub claim)."
-  type        = string
-  default     = "180855762"
-}
-
-variable "github_repo_name" {
-  description = "GitHub repository name without owner prefix."
-  type        = string
-  default     = "E2E_ETL_with_AWS_IAC"
-}
-
-variable "github_repository_id" {
-  description = "GitHub repository numeric ID (from OIDC token sub claim)."
-  type        = string
-  default     = "1516820204"
-}
-
-variable "github_actions_role_name" {
-  description = "Service-name part of the CI deploy role (<region>-<env>-<name>)."
-  type        = string
-  default     = "github-actions-deploy-role"
-}
-
 variable "data_bucket_name" {
-  description = "Workload data bucket (<region>-<env>-<service_name>), created out-of-band and imported into state."
+  description = "Workload data bucket name."
   type        = string
   default     = "ap-south-1-dev-attendance-system-001"
 }
