@@ -26,9 +26,9 @@ on:
       - main
 
 permissions:
-  id-token: write   # required for OIDC token issuance
+  id-token: write
   contents: read
-  pull-requests: write  # allows posting plan summary as PR comment
+  pull-requests: write
 
 jobs:
   terraform-plan:
@@ -44,8 +44,8 @@ jobs:
 
       - name: Debug – confirm variables are set
         run: |
-          echo "AWS_REGION = ${{ vars.AWS_REGION }}"
-          echo "ENV        = ${{ vars.ENV }}"
+          echo "AWS_REGION      = ${{ vars.AWS_REGION }}"
+          echo "ENV             = ${{ vars.ENV }}"
           echo "TF_STATE_BUCKET = ${{ vars.TF_STATE_BUCKET }}"
           echo "AWS_ROLE_ARN is set: ${{ secrets.AWS_ROLE_ARN != '' }}"
 
@@ -55,6 +55,8 @@ jobs:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
           audience: sts.amazonaws.com
+
+      - name: Verify AWS identity
         run: aws sts get-caller-identity
 
       - name: Setup Terraform
@@ -94,7 +96,7 @@ jobs:
         run: |
           echo "## Terraform Plan" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          cat plan.txt >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "Plan output not available." >> $GITHUB_STEP_SUMMARY
+          cat plan.txt 2>/dev/null >> $GITHUB_STEP_SUMMARY || echo "Plan output not available." >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
 
       - name: Upload plan artifact
