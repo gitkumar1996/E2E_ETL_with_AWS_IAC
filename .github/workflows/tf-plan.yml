@@ -54,8 +54,7 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-
-      - name: Verify AWS identity
+          audience: sts.amazonaws.com
         run: aws sts get-caller-identity
 
       - name: Setup Terraform
@@ -95,7 +94,7 @@ jobs:
         run: |
           echo "## Terraform Plan" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          cat plan.txt >> $GITHUB_STEP_SUMMARY
+          cat plan.txt >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "Plan output not available." >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
 
       - name: Upload plan artifact
