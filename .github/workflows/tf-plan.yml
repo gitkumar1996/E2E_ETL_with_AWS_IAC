@@ -1,0 +1,106 @@
+# tf-plan.yml
+# Runs on push to main and on PRs targeting main.
+
+name: tf-plan
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+
+jobs:
+  terraform-plan:
+    name: Terraform Plan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/infra
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Debug - confirm variables are set
+        run: |
+          echo "AWS_REGION      = ${{ vars.AWS_REGION }}"
+          echo "ENV             = ${{ vars.ENV }}"
+          echo "TF_STATE_BUCKET = ${{ vars.TF_STATE_BUCKET }}"
+
+      - name: Debug - decode OIDC token sub claim
+        run: |
+          RESP=$(curl -sSf \
+            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com")
+          echo "raw response: ${RESP}"
+          TOKEN=$(echo "${RESP}" | jq -r '.value')
+          echo "token length: ${#TOKEN}"
+          PAYLOAD=$(echo "${TOKEN}" | cut -d'.' -f2)
+          PAD=$(( 4 - ${#PAYLOAD} % 4 ))
+          [ $PAD -ne 4 ] && PAYLOAD="${PAYLOAD}$(printf '=%.0s' $(seq 1 $PAD))"
+          echo "${PAYLOAD}" | base64 -d | jq .
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          audience: sts.amazonaws.com
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.5.0"
+
+      - name: Terraform Format Check
+        id: fmt
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init
+        id: init
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=${{ vars.TF_STATE_KEY }}" \
+            -backend-config="region=${{ vars.AWS_REGION }}"
+
+      - name: Terraform Validate
+        id: validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        id: plan
+        run: |
+          terraform plan -input=false \
+            -var="env=${{ vars.ENV }}" \
+            -var="aws_region=${{ vars.AWS_REGION }}" \
+            -var="data_bucket_name=${{ vars.DATA_BUCKET_NAME }}" \
+            -no-color \
+            -out=tfplan.binary 2>&1 | tee plan.txt
+          echo "exitcode=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+
+      - name: Post plan to job summary
+        if: always()
+        run: |
+          echo "## Terraform Plan" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat plan.txt 2>/dev/null >> $GITHUB_STEP_SUMMARY || echo "Plan output not available." >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload plan artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan
+          path: src/infra/tfplan.binary
+          retention-days: 1
