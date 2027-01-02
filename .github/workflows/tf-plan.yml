@@ -49,6 +49,26 @@ jobs:
           echo "TF_STATE_BUCKET = ${{ vars.TF_STATE_BUCKET }}"
           echo "AWS_ROLE_ARN is set: ${{ secrets.AWS_ROLE_ARN != '' }}"
 
+      - name: Debug – decode OIDC token claims
+        run: |
+          TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | python3 -c "
+import sys, json
+resp = json.load(sys.stdin)
+token = resp['value']
+import base64
+parts = token.split('.')
+payload = parts[1] + '=='
+decoded = base64.urlsafe_b64decode(payload)
+claims = json.loads(decoded)
+print('sub:', claims.get('sub'))
+print('aud:', claims.get('aud'))
+print('iss:', claims.get('iss'))
+print('repository:', claims.get('repository'))
+print('ref:', claims.get('ref'))
+print('event_name:', claims.get('event_name'))
+")
+
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
